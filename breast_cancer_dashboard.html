@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Breast Cancer Survival Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0D2F4F; }
+  .header { background: #0D2F4F; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .header-left h1 { color: #fff; font-size: 16px; font-weight: 600; }
+  .header-left p { color: rgba(255,255,255,0.5); font-size: 12px; margin-top: 2px; }
+  .header-right { color: rgba(255,255,255,0.6); font-size: 12px; }
+  .body { background: #f0f2f5; padding: 18px; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 16px 18px; border-left: 4px solid #378ADD; }
+  .kpi-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .kpi-value { font-size: 28px; font-weight: 600; color: #0D2F4F; }
+  .kpi-sub { font-size: 11px; margin-top: 4px; }
+  .kpi-sub.up { color: #3B6D11; }
+  .kpi-sub.down { color: #A32D2D; }
+  .kpi-sub.neutral { color: #888; }
+
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .charts-row-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .card { background: #fff; border-radius: 10px; padding: 16px 18px; }
+  .card-title { font-size: 11px; font-weight: 600; color: #0D2F4F; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.6px; border-bottom: 1px solid #f0f0f0; padding-bottom: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: 11px; color: #666; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Breast Cancer Survival Analysis Dashboard</h1>
+    <p>METABRIC Dataset — Boston Institute of Analytics</p>
+  </div>
+  <div class="header-right">Maria Jessica</div>
+</div>
+
+<div class="body">
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Total Patients</div>
+      <div class="kpi-value">1,981</div>
+      <div class="kpi-sub up">METABRIC Dataset</div>
+    </div>
+    <div class="kpi" style="border-left-color:#D85A30;">
+      <div class="kpi-label">10-Year Mortality</div>
+      <div class="kpi-value">38.4%</div>
+      <div class="kpi-sub down">761 patients deceased</div>
+    </div>
+    <div class="kpi" style="border-left-color:#1D9E75;">
+      <div class="kpi-label">Best Model AUC</div>
+      <div class="kpi-value">0.88</div>
+      <div class="kpi-sub up">Logistic Regression</div>
+    </div>
+    <div class="kpi" style="border-left-color:#EF9F27;">
+      <div class="kpi-label">Avg Age at Diagnosis</div>
+      <div class="kpi-value">61.1</div>
+      <div class="kpi-sub neutral">years</div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Age at Diagnosis Distribution</div>
+      <div style="position:relative;height:210px;">
+        <canvas id="ageChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">10-Year Mortality by Tumor Stage</div>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#185FA5;"></span>Survived</span>
+        <span><span class="legend-dot" style="background:#D85A30;"></span>Deceased (10yr)</span>
+      </div>
+      <div style="position:relative;height:185px;">
+        <canvas id="stageChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Model Performance Comparison</div>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#185FA5;"></span>Accuracy</span>
+        <span><span class="legend-dot" style="background:#1D9E75;"></span>ROC-AUC</span>
+      </div>
+      <div style="position:relative;height:210px;">
+        <canvas id="modelChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Survival Status Split</div>
+      <div style="position:relative;height:210px;">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-row-3">
+    <div class="card">
+      <div class="card-title">Average Tumor Size vs 10-Year Mortality</div>
+      <div style="position:relative;height:170px;">
+        <canvas id="tumorChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Feature Importance (Logistic Regression)</div>
+      <div style="position:relative;height:170px;">
+        <canvas id="featureChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+new Chart(document.getElementById('ageChart'), {
+  type: 'bar',
+  data: {
+    labels: ['<40','40-50','50-60','60-70','70-80','80+'],
+    datasets: [{ label: 'Patients', data: [120,304,451,575,409,122], backgroundColor: '#378ADD', borderRadius: 5 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false }, ticks:{ font:{ size:10 } } }, y:{ grid:{ color:'#f5f5f5' }, ticks:{ font:{ size:10 } } } } }
+});
+
+new Chart(document.getElementById('stageChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Stage 0','Stage 1','Stage 2','Stage 3','Stage 4'],
+    datasets: [
+      { label: 'Survived', data: [11,381,477,45,2], backgroundColor: '#185FA5', borderRadius: 4 },
+      { label: 'Deceased', data: [1,120,348,73,8], backgroundColor: '#D85A30', borderRadius: 4 }
+    ]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ stacked:true, grid:{ display:false }, ticks:{ font:{ size:10 } } }, y:{ stacked:true, grid:{ color:'#f5f5f5' }, ticks:{ font:{ size:10 } } } } }
+});
+
+new Chart(document.getElementById('modelChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Logistic Regression','SVM','Decision Tree'],
+    datasets: [
+      { label: 'Accuracy', data: [0.84,0.82,0.80], backgroundColor: '#185FA5', borderRadius: 4 },
+      { label: 'ROC-AUC', data: [0.88,0.85,0.83], backgroundColor: '#1D9E75', borderRadius: 4 }
+    ]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false }, ticks:{ font:{ size:10 } } }, y:{ min:0.7, max:0.95, grid:{ color:'#f5f5f5' }, ticks:{ font:{ size:10 } } } } }
+});
+
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Living','Deceased'],
+    datasets: [{ data: [837,1144], backgroundColor: ['#1D9E75','#D85A30'], borderWidth: 3, borderColor: '#fff' }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ font:{ size:11 }, boxWidth:12, padding:16 } } } }
+});
+
+new Chart(document.getElementById('tumorChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Survived (0)','Deceased within 10yr (1)'],
+    datasets: [{ label: 'Avg Tumor Size (mm)', data: [23.9,30.1], backgroundColor: ['#1D9E75','#D85A30'], borderRadius: 6 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false }, ticks:{ font:{ size:11 } } }, y:{ grid:{ color:'#f5f5f5' }, ticks:{ font:{ size:10 } } } } }
+});
+
+new Chart(document.getElementById('featureChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Age at Diag','Lymph Nodes','NPI','Tumor Size','Hist Grade','Mutation','Stage'],
+    datasets: [{ label: 'Coefficient', data: [0.478,0.307,0.252,0.215,0.167,0.139,0.137], backgroundColor: '#378ADD', borderRadius: 4 }]
+  },
+  options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ color:'#f5f5f5' }, ticks:{ font:{ size:10 } } }, y:{ grid:{ display:false }, ticks:{ font:{ size:10 } } } } }
+});
+</script>
+</body>
+</html>

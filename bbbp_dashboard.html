@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BBBP CNS Drug Permeability &amp; Scaffold-Split ML Benchmark</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --text: #1b2330;
+    --muted: #5c6878;
+    --border: #e1e6ee;
+    --accent: #3b6cf6;
+    --accent-soft: #e8eefe;
+    --good: #1f9d73;
+    --bad: #e2603f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 56px; }
+  .back { display: inline-block; font-size: 14px; color: var(--accent); text-decoration: none; margin-bottom: 16px; }
+  .back:hover { text-decoration: underline; }
+  h1 { font-size: 28px; line-height: 1.25; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin-top: 6px; font-size: 15px; max-width: 760px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 28px 0 24px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+  .kpi .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .kpi .value { font-size: 32px; font-weight: 700; margin-top: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .kpi .note { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .panel h2 { font-size: 16px; margin-bottom: 2px; }
+  .panel .desc { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .chart-box { position: relative; height: 320px; }
+
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .toolbar button {
+    font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+  }
+  .toolbar button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .table-panel { margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td.name { font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .foot { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+
+  @media (max-width: 860px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+    td.name { white-space: normal; }
+  }
+  @media (max-width: 460px) {
+    .kpis { grid-template-columns: 1fr; }
+    h1 { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">&larr; Back to portfolio</a>
+  <h1>BBBP CNS Drug Permeability &amp; Scaffold-Split ML Benchmark</h1>
+  <p class="sub">Predicting blood-brain barrier permeability of small molecules with fingerprint, hybrid and physicochemical models, evaluated on a scaffold split to test generalization to unseen chemotypes.</p>
+
+  <section class="kpis">
+    <div class="kpi"><div class="label">Unique Molecules</div><div class="value">2,050</div><div class="note">after curation</div></div>
+    <div class="kpi"><div class="label">Scaffold-Split ROC-AUC</div><div class="value">0.912</div><div class="note">best model (Morgan RF)</div></div>
+    <div class="kpi"><div class="label">PR-AUC</div><div class="value">0.961</div><div class="note">best model (Morgan RF)</div></div>
+    <div class="kpi"><div class="label">Active-Transport Outliers</div><div class="value">12</div><div class="note">BBB+ despite unfavorable descriptors</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>Model comparison: scaffold-split ROC-AUC</h2>
+      <p class="desc">Hover a bar for its value. Axis starts at 0.5 (random-guess baseline).</p>
+      <div class="toolbar">
+        <button id="sortDesc" class="active" type="button">Sort by score</button>
+        <button id="sortOrig" type="button">Original order</button>
+      </div>
+      <div class="chart-box"><canvas id="modelChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h2>Class distribution</h2>
+      <p class="desc">BBB+ (permeable) vs BBB- (non-permeable)</p>
+      <div class="chart-box"><canvas id="classChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <h2>Key physicochemical drivers</h2>
+    <p class="desc">Descriptors most associated with CNS penetration, with commonly cited medicinal-chemistry guideline ranges.</p>
+    <table>
+      <thead>
+        <tr><th>Descriptor</th><th>Effect on BBB permeability</th><th>CNS-favorable guideline</th><th>Interpretation</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="name">TPSA</td>
+          <td><span class="tag">Higher &rarr; lower permeability</span></td>
+          <td>&lt; ~90 &Aring;&sup2;</td>
+          <td>Polar surface area drives desolvation cost and hydrogen bonding, limiting passive diffusion across the endothelium.</td>
+        </tr>
+        <tr>
+          <td class="name">cLogP</td>
+          <td><span class="tag">Moderate lipophilicity optimal</span></td>
+          <td>~2 to 5</td>
+          <td>Lipophilicity aids membrane partitioning, but very high values raise efflux and nonspecific binding risk.</td>
+        </tr>
+        <tr>
+          <td class="name">CNS MPO</td>
+          <td><span class="tag">Higher &rarr; higher permeability</span></td>
+          <td>&ge; 4 (scale 0&ndash;6)</td>
+          <td>Composite desirability score combining cLogP, cLogD, MW, TPSA, HBD and pKa to rank CNS drug-likeness.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="foot">Guideline ranges are general literature heuristics, not values fitted to this dataset.</p>
+  </section>
+</div>
+
+<script>
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--accent').trim();
+  const good = css.getPropertyValue('--good').trim();
+  const bad = css.getPropertyValue('--bad').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+
+  const models = [
+    { name: 'Morgan RF', score: 0.912 },
+    { name: 'Hybrid RF', score: 0.908 },
+    { name: 'LightGBM', score: 0.904 },
+    { name: 'PhysChem Logistic Regression', score: 0.854 }
+  ];
+  const palette = [accent, '#6f93f8', '#9bb4fa', '#c4d3fc'];
+
+  let modelChart;
+  function drawModels(sorted) {
+    const data = sorted ? [...models].sort((a, b) => b.score - a.score) : models;
+    const cfg = {
+      type: 'bar',
+      data: {
+        labels: data.map(d => d.name),
+        datasets: [{
+          label: 'Scaffold-split ROC-AUC',
+          data: data.map(d => d.score),
+          backgroundColor: data.map(d => palette[models.findIndex(m => m.name === d.name)]),
+          borderRadius: 6,
+          maxBarThickness: 64
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ' ROC-AUC: ' + c.parsed.y.toFixed(3) } }
+        },
+        scales: {
+          y: { min: 0.5, max: 1.0, title: { display: true, text: 'ROC-AUC', color: muted }, grid: { color: '#e9edf3' } },
+          x: { grid: { display: false }, ticks: { color: muted } }
+        }
+      }
+    };
+    if (modelChart) modelChart.destroy();
+    modelChart = new Chart(document.getElementById('modelChart'), cfg);
+  }
+  drawModels(true);
+
+  const bSort = document.getElementById('sortDesc');
+  const bOrig = document.getElementById('sortOrig');
+  bSort.addEventListener('click', () => { drawModels(true); bSort.classList.add('active'); bOrig.classList.remove('active'); });
+  bOrig.addEventListener('click', () => { drawModels(false); bOrig.classList.add('active'); bSort.classList.remove('active'); });
+
+  const total = 2050;
+  new Chart(document.getElementById('classChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['BBB+ (permeable)', 'BBB- (non-permeable)'],
+      datasets: [{ data: [76.44, 23.56], backgroundColor: [good, bad], borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: muted, padding: 16 } },
+        tooltip: {
+          callbacks: {
+            label: c => ' ' + c.parsed.toFixed(2) + '% (~' + Math.round(c.parsed / 100 * total).toLocaleString() + ' molecules)'
+          }
+        }
+      }
+    }
+  });
+</script>
+</body>
+</html>
